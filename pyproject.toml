@@ -1,6 +1,6 @@
 [project]
 name = "trader"
-version = "0.0.14"
+version = "0.0.48"
 description = "个人美股日内交易系统：研究版与实盘版共用一份核心代码"
 requires-python = ">=3.12"
 # core 依赖组：两个应用都需要
@@ -19,6 +19,7 @@ research = [
     "pandas",  # notebook 接口的返回值
     "pyarrow",  # polars 转 pandas
     "jupyterlab",  # notebook 环境（用户 2026-10-09 确认安装）
+    "matplotlib",  # 报表和 notebook 的图（trader.analytics.report、volume_profile.plots）
 ]
 # 实盘版需要的全部额外依赖（发布目录只装 core + live，见 tools/release_live.py），尽量不加
 live = [

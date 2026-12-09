@@ -20,8 +20,17 @@ symbols: []           # 空 = universe.yaml 全部
 
 # 策略（可选）。启动后默认暂停，加 --start-strategy 才开启。
 strategy:
-  name: orb_breakout
-  params: {symbol: NVDA}
+  # 演练用：每 5 分钟买 1 股（括号单），持有 5 分钟平仓。演练完换回下面两行 orb_breakout。
+  name: drill_signal
+  params: {symbol: AAPL, qty: 1, every_min: 5, hold_min: 5}  # NVDA 今天已归 orb_breakout
+  # name: orb_breakout
+  # params: {symbol: NVDA}
+  execution: confirm
+
+# 演练用：信号等 10 分钟才作废；确认时价格偏离 2% 以内都可以发单
+confirm:
+  timeout_s: 600
+  max_price_move_pct: 2.0
 
 session: extended     # 行情包含盘前盘后
 trade_extended: false # 只在常规时段开仓

@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 
 class SymbolConfig(BaseModel):
@@ -28,14 +28,48 @@ class SymbolConfig(BaseModel):
         return v
 
 
+class ReferenceConfig(BaseModel):
+    """参考标的（决策 0019）：只用来看图和做条件，不能交易，例如指数 VIX。数据来自 IBKR。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    symbol: str
+    sec_type: Literal["index"] = "index"
+    exchange: str
+    source: Literal["ibkr"] = "ibkr"
+    # 数据源发布数值的间隔（秒）：按这个周期取历史 bar，每根只有一个数值
+    bar_seconds: Literal[5, 10, 15, 30, 60] = 15
+
+    @field_validator("symbol", "exchange")
+    @classmethod
+    def _upper(cls, v: str) -> str:
+        v = v.strip().upper()
+        if not v:
+            raise ValueError("不能为空")
+        return v
+
+
 class Universe(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     symbols: list[SymbolConfig]
+    references: list[ReferenceConfig] = []
+
+    @model_validator(mode="after")
+    def _no_overlap(self) -> Universe:
+        both = set(self.names) & set(self.reference_names)
+        if both:
+            raise ValueError(f"同一个代码不能既是交易标的又是参考标的：{sorted(both)}")
+        return self
 
     @property
     def names(self) -> list[str]:
+        """可交易的标的。参考标的不在里面。"""
         return [s.symbol for s in self.symbols]
+
+    @property
+    def reference_names(self) -> list[str]:
+        return [r.symbol for r in self.references]
 
 
 def project_dir() -> Path:

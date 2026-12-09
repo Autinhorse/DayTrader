@@ -23,6 +23,7 @@ uv run trader data report            :: 数据覆盖与校验报告
 uv run trader data bars --symbol SPY --date 2026-10-01
 uv run python tools/ib_record.py     :: IBKR 只读行情录制（只连模拟端口 4002）
 uv run trader data compare --date <录制日期>
+uv run python tools/ib_history.py    :: 参考标的（VIX）历史数据：从 IBKR 补齐并更新到最新交易日（只连模拟端口 4002）
 uv run trader data bars --symbol SPY --date 2026-10-05 --timeframe 5m --session extended
 uv run trader data check-agg --symbols SPY --date 2026-10-05   :: 1 分钟 bar 与 Massive 官方对比
 uv run trader indicators list                                  :: 内置 + user/indicators/ 的指标
@@ -80,7 +81,11 @@ notebook `user/notebooks/Volume Profile.ipynb`，命令 `uv run trader profile l
 不导入引擎（import-linter 检查）；界面关闭不影响交易。
 
 数据：`data/bars/1s/symbol=X/date=Y.parquet`（原始价格）、`data/catalog.sqlite`、`data/corporate_actions.parquet`、
-`data/live/<日期>/`（IBKR 录制）。Massive key 在 `.env` 的 `MASSIVE_API_KEY`（旧的 `config.json` 也认）。
+`data/live/<日期>/`（IBKR 录制）。
+参考标的（决策 0019）：`config/universe.yaml` 的 `references`（现在只有 VIX），不能交易，不在 `Universe.names` 里；
+数据来自 IBKR（`tools/ib_history.py`），每 15 秒一个数值，存进 `data/bars/1s/`，时间戳在区间最后一秒
+（`trader.data.reference_bars`）。策略里读取参考标的还没做（决策 0019 第 2 步）。
+Massive key 在 `.env` 的 `MASSIVE_API_KEY`（旧的 `config.json` 也认）。
 
 ## 设计原则（DESIGN.md 1.3）
 

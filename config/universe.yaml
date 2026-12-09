@@ -28,3 +28,8 @@ symbols:
   - TSLL
   - METU
   - KORU
+
+# 参考标的（决策 0019）：只用来看图和做条件，不能交易；Massive 下载和实盘订阅都不包含它们。
+# 数据用 `uv run python tools/ib_history.py` 从 IBKR 下载（需要 IB Gateway 模拟端口 4002）。
+references:
+  - {symbol: VIX, sec_type: index, exchange: CBOE, bar_seconds: 15}

@@ -144,8 +144,9 @@ def download_symbol(
     log: Log = print,
     progress: Progress | None = None,
     kind: BarKind = "1s",
+    source: str = "massive",
 ) -> SymbolResult:
-    """下载一个标的一种数据。store 必须是同一种 kind 的 BarStore。"""
+    """下载一个标的一种数据。store 必须是同一种 kind 的 BarStore。source 记入 catalog。"""
     if store.kind != kind:
         raise ValueError(f"store 是 {store.kind}，与 kind={kind} 不符")
     symbol = symbol.upper()
@@ -177,7 +178,17 @@ def download_symbol(
                     continue
                 for day, df in frames.items():
                     _store_day(
-                        store, catalog, cal, clock, symbol, day, df, gap_threshold_s, res, log
+                        store,
+                        catalog,
+                        cal,
+                        clock,
+                        symbol,
+                        day,
+                        df,
+                        gap_threshold_s,
+                        res,
+                        log,
+                        source,
                     )
                 done += len(chunk)
                 if progress:
@@ -207,6 +218,7 @@ def _store_day(
     gap_threshold_s: int,
     res: SymbolResult,
     log: Log,
+    source: str = "massive",
 ) -> None:
     kind = store.kind
     bar_ns = NS_PER_SEC if kind == "1s" else NS_PER_MIN
@@ -217,11 +229,15 @@ def _store_day(
         return
     if df.is_empty():
         store.delete_day(symbol, day)
-        catalog.record(symbol, day, check, None, clock.now(), kind=catalog_kind(kind))
+        catalog.record(
+            symbol, day, check, None, clock.now(), source=source, kind=catalog_kind(kind)
+        )
         res.empty += 1
         return
     store.write_day(symbol, day, df)
-    catalog.record(symbol, day, check, fingerprint(df), clock.now(), kind=catalog_kind(kind))
+    catalog.record(
+        symbol, day, check, fingerprint(df), clock.now(), source=source, kind=catalog_kind(kind)
+    )
     res.stored += 1
     res.rows += df.height
 

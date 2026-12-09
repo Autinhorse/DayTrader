@@ -275,10 +275,12 @@ class DownloadWidget(QWidget):
         rows = sorted({i.row() for i in self.table.selectedIndexes()})
         if not rows:
             rows = list(range(self.table.rowCount()))
+        # 参考标的（VIX 等）不从 Massive 下载，用 tools/ib_history.py（决策 0019）
+        references = set(load_universe(self.universe_file).reference_names)
         out = []
         for r in rows:
             sym_item, start_item = self.table.item(r, 0), self.table.item(r, 1)
-            if sym_item and start_item:
+            if sym_item and start_item and sym_item.text() not in references:
                 out.append((sym_item.text(), start_item.text()))
         return out
 

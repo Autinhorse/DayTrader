@@ -185,3 +185,65 @@ def fig_growth(funds: Mapping[str, pd.DataFrame], title: str) -> Figure:
     ax.margins(x=0.01)
     fig.subplots_adjust(right=0.84)
     return fig
+
+
+def fig_positions(
+    vix_close: Any, in_position: Any, entry_level: float, exit_level: float
+) -> Figure:
+    """VIX 收盘（对数坐标），底色标出持仓的日子，横线是进场和出场水平。"""
+    v: Any = vix_close.reindex(in_position.index)
+    fig, ax = plt.subplots(figsize=(11, 3.8))
+    held = np.asarray(in_position, dtype=bool)
+    ax.fill_between(
+        v.index,
+        0,
+        1,
+        where=held,
+        transform=ax.get_xaxis_transform(),
+        color=ORANGE,
+        alpha=0.22,
+        lw=0,
+    )
+    ax.plot(v.index, v.to_numpy(), color=BLUE, lw=0.9)
+    ax.set_yscale("log")
+    ticks = [10, 12, 15, 20, 25, 30, 40, 60, 80]
+    ax.set_yticks(ticks, [str(t) for t in ticks])
+    ax.minorticks_off()
+    for level, name in ((entry_level, "进场"), (exit_level, "出场")):
+        ax.axhline(level, color=MUTED, lw=0.8, ls="--")
+        ax.annotate(
+            f"{name} {level:g}",
+            (1.0, level),
+            xycoords=("axes fraction", "data"),
+            xytext=(6, 0),
+            textcoords="offset points",
+            va="center",
+            fontsize=9,
+            color=MUTED,
+        )
+    ax.set_title("VIX 收盘和持仓的日子（橙色底色 = 持有基金）", loc="left", color=INK)
+    _clean(ax)
+    ax.margins(x=0.01)
+    fig.subplots_adjust(right=0.9)
+    return fig
+
+
+def fig_trade_returns(
+    trades: pd.DataFrame, title: str = "每笔交易的盈亏（按进场时间排列）"
+) -> Figure:
+    """每笔一根柱子：赚的蓝色，亏的橙色；横轴标进场年月。"""
+    ret = trades["ret"].to_numpy(dtype=float)
+    x = np.arange(len(ret))
+    fig, ax = plt.subplots(figsize=(11, 3.6))
+    ax.bar(x[ret >= 0], ret[ret >= 0], width=0.8, color=BLUE, label="赚")
+    ax.bar(x[ret < 0], ret[ret < 0], width=0.8, color=ORANGE, label="亏")
+    ax.axhline(0, color=INK, lw=0.8)
+    labels = [pd.Timestamp(d).strftime("%y-%m") for d in trades["entry_date"]]
+    ax.set_xticks(x, labels, rotation=90, fontsize=8)
+    ax.yaxis.set_major_formatter(lambda v, _p: f"{v:+.0%}")
+    ax.set_xlabel("进场年月", color=MUTED)
+    ax.set_title(title, loc="left", color=INK)
+    ax.legend(frameon=False, labelcolor=MUTED, ncols=2)
+    _clean(ax)
+    fig.tight_layout()
+    return fig

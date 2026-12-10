@@ -63,6 +63,8 @@ notebook `user/notebooks/日内波动报表.ipynb`；主排序是可交易性评
 notebook `user/notebooks/开盘区间交易模拟.ipynb`。
 VIX 分析（决策 0020）：`trader.analytics.vix`（水平分布、按进场水平统计之后的涨跌；Cboe 日线 1990 年起，
 `data/reference/`），图 `trader.analytics.vix_plots`，notebook `user/notebooks/VIX 分析.ipynb`。
+VIX 高位买 SVXY 的日线规则回测（决策 0021）：`trader.analytics.vix_rules`（不经过交易引擎，只做筛选），
+notebook `user/notebooks/VIX 高位买 SVXY 回测.ipynb`。
 Volume Profile（决策 0017，规范 docs/volume_profile_spec.md）：纯计算 `trader.core.volume_profile`，
 时间窗口与缓存 `trader.analytics.volume_profile.VolumeProfile`（get_levels / get_developing / get_profile / naked_at），
 notebook `user/notebooks/Volume Profile.ipynb`，命令 `uv run trader profile levels --symbol NVDA --date 2026-10-15`。

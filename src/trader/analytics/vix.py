@@ -126,6 +126,77 @@ def load_fund_daily(symbol: str, start: str = "2015-01-01", refresh: bool = Fals
     return pd.read_parquet(path)
 
 
+YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
+
+
+def parse_yahoo_chart(data: dict[str, Any]) -> pd.DataFrame:
+    """Yahoo 图表接口的 JSON 转成日线（开高低收已按拆股、合股复权）。缺数据的日子丢掉。"""
+    res = (data.get("chart") or {}).get("result") or []
+    if not res or not res[0].get("timestamp"):
+        raise ValueError("Yahoo 没有返回数据")
+    quote = res[0]["indicators"]["quote"][0]
+    idx: Any = pd.to_datetime(res[0]["timestamp"], unit="s", utc=True)
+    df = pd.DataFrame(
+        {k: pd.Series(quote[k], dtype=float) for k in ("open", "high", "low", "close")}
+    )
+    df.index = pd.DatetimeIndex(
+        idx.tz_convert("America/New_York").tz_localize(None).normalize(), name="date"
+    )
+    return cast(pd.DataFrame, df.dropna().sort_index())
+
+
+def load_fund_daily_long(symbol: str, refresh: bool = False) -> pd.DataFrame:
+    """基金上市以来的复权日线，来自 Yahoo（非官方接口，免费）。存在 data/reference/。
+
+    Massive 套餐只有最近 5 年；要看 2018 年 2 月、2020 年 3 月这些时期只能用这个来源。
+    两个来源重合的日子用 `compare_daily` 核对。
+    """
+    sym = symbol.upper()
+    path = reference_dir() / f"daily_{sym}_yahoo.parquet"
+    if refresh or not path.exists():
+        resp = requests.get(
+            YAHOO_CHART_URL.format(symbol=sym),
+            params={"period1": 0, "period2": 4102444800, "interval": "1d", "events": "split"},
+            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=60,
+        )
+        resp.raise_for_status()
+        df = parse_yahoo_chart(resp.json())
+        path.parent.mkdir(parents=True, exist_ok=True)
+        df.to_parquet(path)
+    return pd.read_parquet(path)
+
+
+def yearly_returns(fund: pd.DataFrame) -> pd.DataFrame:
+    """每年的涨跌（年末收盘 / 上年末收盘 - 1；第一年从第一天算起）和年内最大回撤。"""
+    c: Any = fund["close"]
+    last = c.groupby(c.index.year).last()
+    prev = last.shift(1)
+    prev.iloc[0] = c.iloc[0]
+    out = pd.DataFrame({"return": last / prev - 1})
+    out["max_drawdown"] = [float((g / g.cummax() - 1).min()) for _, g in c.groupby(c.index.year)]
+    out.index.name = "year"
+    return out
+
+
+def drawdown_summary(fund: pd.DataFrame) -> pd.Series:
+    """整段的最大回撤（从最高点跌了多少）和它的起止日期，以及最差的单日。"""
+    c: Any = fund["close"]
+    dd: Any = c / c.cummax() - 1
+    trough = dd.idxmin()
+    peak = c.loc[:trough].idxmax()
+    day: Any = c.pct_change()
+    return pd.Series(
+        {
+            "max_drawdown": float(dd.min()),
+            "peak": peak.date(),
+            "trough": trough.date(),
+            "worst_day": float(day.min()),
+            "worst_day_date": day.idxmin().date(),
+        }
+    )
+
+
 # ---------- 水平分布 ----------
 
 

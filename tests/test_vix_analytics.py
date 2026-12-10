@@ -117,3 +117,44 @@ def test_buy_and_hold_and_compare():
     cmp = V.compare_daily(_daily([10, 11, 12]), _daily([10, 11.04, 13]))
     assert cmp["days"] == 3 and cmp["max_abs_diff"] == pytest.approx(1.0)
     assert cmp["share_within_0.05"] == pytest.approx(2 / 3)
+
+
+def test_parse_yahoo_chart_drops_missing_days():
+    data = {
+        "chart": {
+            "result": [
+                {
+                    "timestamp": [1704205800, 1704292200, 1704378600],  # 2024-01-02..04 09:30 纽约
+                    "indicators": {
+                        "quote": [
+                            {
+                                "open": [10.0, None, 12.0],
+                                "high": [11.0, None, 13.0],
+                                "low": [9.0, None, 11.0],
+                                "close": [10.5, None, 12.5],
+                            }
+                        ]
+                    },
+                }
+            ]
+        }
+    }
+    d = V.parse_yahoo_chart(data)
+    assert list(d.index) == [pd.Timestamp("2024-01-02"), pd.Timestamp("2024-01-04")]
+    assert d["close"].to_list() == [10.5, 12.5]
+    with pytest.raises(ValueError):
+        V.parse_yahoo_chart({"chart": {"result": None}})
+
+
+def test_yearly_returns_and_drawdown():
+    idx = pd.DatetimeIndex(["2023-06-01", "2023-12-29", "2024-03-01", "2024-12-31"], name="date")
+    c = pd.Series([100.0, 120.0, 60.0, 90.0], index=idx)
+    f = pd.DataFrame({"open": c, "high": c, "low": c, "close": c})
+    y = V.yearly_returns(f)
+    assert y.loc[2023, "return"] == pytest.approx(0.2)
+    assert y.loc[2024, "return"] == pytest.approx(-0.25)
+    assert y.loc[2024, "max_drawdown"] == pytest.approx(0.0)  # 年内从 60 起算，没有回撤
+    dd = V.drawdown_summary(f)
+    assert dd["max_drawdown"] == pytest.approx(-0.5)
+    assert str(dd["peak"]) == "2023-12-29" and str(dd["trough"]) == "2024-03-01"
+    assert dd["worst_day"] == pytest.approx(-0.5)

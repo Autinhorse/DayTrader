@@ -19,6 +19,11 @@ INK, MUTED, GRID = "#0b0b0b", "#52514e", "#e4e3df"
 SEQ = LinearSegmentedColormap.from_list("blue_seq", ["#f3f7fd", "#9ec5f4", "#2a78d6", "#0d366b"])
 
 
+def pct_text(v: float) -> str:
+    """涨跌幅；跌到只剩不到 1% 时多给几位小数，不显示成 -100%。"""
+    return f"{v:+.0%}" if v > -0.99 else f"{v:+.3%}"
+
+
 def _clean(ax: Any) -> None:
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
@@ -162,7 +167,7 @@ def fig_growth(funds: Mapping[str, pd.DataFrame], title: str) -> Figure:
         g: Any = f["close"] / f["close"].iloc[0]
         ax.plot(g.index, g.to_numpy(), color=color, lw=1.4)
         ax.annotate(
-            f"{name} {g.iloc[-1] - 1:+.0%}",
+            f"{name} {pct_text(float(g.iloc[-1]) - 1)}",
             (1.0, float(g.iloc[-1])),
             xycoords=("axes fraction", "data"),
             xytext=(6, 0),
@@ -172,8 +177,7 @@ def fig_growth(funds: Mapping[str, pd.DataFrame], title: str) -> Figure:
             color=MUTED,
         )
     ax.set_yscale("log")
-    ticks = [0.05, 0.1, 0.25, 0.5, 1, 2]
-    ax.set_yticks(ticks, [f"{t:g}" for t in ticks])
+    ax.yaxis.set_major_formatter(lambda v, _p: f"{v:g}")
     ax.minorticks_off()
     ax.axhline(1, color=MUTED, lw=0.8)
     ax.set_title(title, loc="left", color=INK)
